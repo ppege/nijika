@@ -1,17 +1,17 @@
-use serenity::builder::CreateSelectMenu;
+use crate::Context;
+use crate::Error;
 use serenity::builder::CreateActionRow;
+use serenity::builder::CreateSelectMenu;
 use serenity::builder::CreateSelectMenuOption;
 use serenity::collector::ComponentInteractionCollector;
 use serenity::model::application::ComponentInteractionDataKind;
-use crate::Context;
-use crate::Error;
 use std::collections;
 
 macro_rules! send_url {
     ($ctx:expr, $format:expr, $query:expr $(,)?) => {{
         let encoded_query = urlencoding::encode($query);
         $ctx.say(format!($format, encoded_query))
-    }}
+    }};
 }
 
 macro_rules! fetch_and_extract {
@@ -29,23 +29,28 @@ macro_rules! fetch_and_extract {
     }};
 }
 
-async fn send_disambiguation_menu(ctx: Context<'_>, options: impl Into<Vec<CreateSelectMenuOption>>) -> Result<poise::ReplyHandle<'_>, Error> {
-    let reply = ctx.reply_builder(Default::default())
+async fn send_disambiguation_menu(
+    ctx: Context<'_>,
+    options: impl Into<Vec<CreateSelectMenuOption>>,
+) -> Result<poise::ReplyHandle<'_>, Error> {
+    let reply = ctx
+        .reply_builder(Default::default())
         .ephemeral(true)
-        .components(vec![
-            CreateActionRow::SelectMenu(
-                CreateSelectMenu::new(
-                    "disambiguation",
-                    serenity::builder::CreateSelectMenuKind::String { options: options.into() }
-                ),
-            ),
-        ]);
+        .components(vec![CreateActionRow::SelectMenu(CreateSelectMenu::new(
+            "disambiguation",
+            serenity::builder::CreateSelectMenuKind::String {
+                options: options.into(),
+            },
+        ))]);
 
     let handle = ctx.send(reply).await?;
     Ok(handle)
 }
 
-async fn handle_disambiguation_interaction(ctx: Context<'_>, reply_handle: poise::ReplyHandle<'_>) -> Result<(), Error> {
+async fn handle_disambiguation_interaction(
+    ctx: Context<'_>,
+    reply_handle: poise::ReplyHandle<'_>,
+) -> Result<(), Error> {
     let interaction = ComponentInteractionCollector::new(ctx.serenity_context())
         .author_id(ctx.author().id)
         .channel_id(ctx.channel_id())
@@ -54,9 +59,15 @@ async fn handle_disambiguation_interaction(ctx: Context<'_>, reply_handle: poise
         .await;
 
     if let Some(interaction) = interaction
-        && let ComponentInteractionDataKind::StringSelect { values: value } = interaction.data.kind {
-            let selected_query = value.first().expect("expected one selection");
-            send_url!(ctx, "https://en.wikipedia.org/w/index.php?search={}", selected_query).await?;
+        && let ComponentInteractionDataKind::StringSelect { values: value } = interaction.data.kind
+    {
+        let selected_query = value.first().expect("expected one selection");
+        send_url!(
+            ctx,
+            "https://en.wikipedia.org/w/index.php?search={}",
+            selected_query
+        )
+        .await?;
     }
     reply_handle.delete(ctx).await?;
     Ok(())
@@ -126,7 +137,7 @@ async fn disambiguate(ctx: Context<'_>, query: &str) -> Result<(), Error> {
         &userdata.user_agent,
         query,
     )
-        .await?;
+    .await?;
 
     let options = links
         .iter()
@@ -156,7 +167,12 @@ pub async fn wiki(
     if is_disambiguation_page(&userdata.reqwest_client, user_agent, &query).await? {
         disambiguate(ctx, &query).await?;
     } else {
-        send_url!(ctx, "https://en.wikipedia.org/w/index.php?search={}", &query).await?;
+        send_url!(
+            ctx,
+            "https://en.wikipedia.org/w/index.php?search={}",
+            &query
+        )
+        .await?;
     }
 
     Ok(())
