@@ -1,5 +1,4 @@
 use poise::serenity_prelude as serenity;
-use serenity::all::CreateAttachment;
 use std::sync::Arc;
 use tokio::{task, time};
 
@@ -49,7 +48,7 @@ async fn render(
 
     let reply = poise::CreateReply::default()
         .content(render_time_message)
-        .attachment(CreateAttachment::path(tempfile.file_path()).await?);
+        .attachment(serenity::all::CreateAttachment::path(tempfile.file_path()).await?);
     ctx.send(reply).await?;
     Ok(())
 }
